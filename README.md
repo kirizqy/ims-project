@@ -200,6 +200,75 @@ Sistem memakai 2 role:
 Data operasional seperti kategori, supplier, barang, dan transaksi stok selalu terikat ke `branchId`.
 Migration multi-cabang akan memetakan data lama ke `Cabang Utama`; role lama `ADMIN` dipetakan ke `PUSAT`, sedangkan `VIEWER` dipetakan ke `CABANG`.
 
+## Workflow Sistem
+
+Alur utama aplikasi saat ini:
+
+1. `PUSAT` login memakai akun awal `admin@example.com`.
+2. `PUSAT` membuka menu `User Cabang` untuk membuat akun cabang.
+3. Saat membuat akun cabang, `PUSAT` mengisi data user dan data cabang seperti kode cabang, nama cabang, telepon, dan alamat.
+4. User `CABANG` login memakai akun yang dibuat oleh `PUSAT`.
+5. `CABANG` mengelola data master cabangnya sendiri:
+   - kategori barang
+   - supplier
+   - barang
+6. `CABANG` mencatat transaksi stok:
+   - `Stok Masuk` untuk menambah stok
+   - `Stok Keluar` untuk mengurangi stok
+   - `Penyesuaian Stok` untuk koreksi stok fisik
+7. Semua transaksi stok akan tercatat di `Riwayat Stok`.
+8. Dashboard dan analytics membaca data transaksi untuk menampilkan stok kosong, stok rendah, transaksi hari ini, slow moving, dan rekomendasi restock.
+9. `PUSAT` memantau semua cabang melalui dashboard, riwayat stok, analytics, laporan, dan data barang lintas cabang.
+10. `CABANG` hanya melihat dan mengelola data milik cabangnya sendiri.
+
+Rumus awal rekomendasi restock:
+
+```text
+target kebutuhan = averageDailyUsage x (targetHariStok + leadTimeRestock)
+rekomendasi = max(minimumStock, target kebutuhan) - currentStock
+```
+
+Jika belum ada transaksi `Stok Keluar` pada periode 7/30/90 hari, `averageDailyUsage` bernilai `0`. Dalam kondisi itu rekomendasi restock hanya muncul jika `currentStock` berada di bawah `minimumStock`.
+
+Field penting di barang:
+
+- `Unit`: satuan barang, misalnya `pcs`, `box`, `pack`, `dus`, `kg`, `liter`, dan lainnya.
+- `Minimum Stock`: batas stok minimum untuk peringatan stok rendah.
+- `Target Hari Stok`: jumlah hari stok aman yang ingin disiapkan.
+- `Lead Time Restock`: estimasi lama barang datang setelah cabang melakukan order.
+- `Harga Beli/Modal`: opsional, dipakai untuk nilai persediaan atau modal gudang.
+- `Harga Jual`: opsional, bisa dikosongkan jika sistem hanya dipakai untuk gudang internal.
+
+## Workflow Development
+
+Workflow development lokal:
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+pnpm prisma:migrate
+pnpm prisma:seed
+pnpm dev
+```
+
+Workflow Docker:
+
+```bash
+docker compose up --build
+```
+
+Sebelum push perubahan:
+
+```bash
+pnpm lint
+pnpm build
+git status
+git add .
+git commit -m "pesan commit"
+git push
+```
+
 ## Inventory API
 
 Endpoint kategori, supplier, dan item membutuhkan Bearer token JWT.
