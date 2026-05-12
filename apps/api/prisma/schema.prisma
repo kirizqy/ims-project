@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PUSAT
+  CABANG
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum StockTransactionType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String
+  email             String             @unique
+  password          String
+  role              UserRole           @default(CABANG)
+  status            Status             @default(ACTIVE)
+  branchId          String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  branch            Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  stockTransactions StockTransaction[]
+
+  @@index([branchId])
+  @@map("users")
+}
+
+model Branch {
+  id                String             @id @default(cuid())
+  code              String             @unique
+  name              String
+  phone             String?
+  address           String?
+  status            Status             @default(ACTIVE)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  users             User[]
+  categories        Category[]
+  suppliers         Supplier[]
+  items             Item[]
+  stockTransactions StockTransaction[]
+
+  @@map("branches")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  branchId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  items     Item[]
+
+  @@index([branchId])
+  @@map("categories")
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  address   String?
+  branchId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  items     Item[]
+
+  @@index([branchId])
+  @@map("suppliers")
+}
+
+model Item {
+  id                String             @id @default(cuid())
+  code              String
+  name              String
+  branchId          String
+  categoryId        String?
+  supplierId        String?
+  unit              String
+  currentStock      Decimal            @default(0) @db.Decimal(18, 2)
+  minimumStock      Decimal            @default(0) @db.Decimal(18, 2)
+  targetStockDays   Int?
+  leadTimeDays      Int?
+  purchasePrice     Decimal?           @db.Decimal(18, 2)
+  sellingPrice      Decimal?           @db.Decimal(18, 2)
+  status            Status             @default(ACTIVE)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  branch            Branch             @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  supplier          Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  stockTransactions StockTransaction[]
+
+  @@unique([branchId, code])
+  @@index([branchId])
+  @@index([categoryId])
+  @@index([supplierId])
+  @@map("items")
+}
+
+model StockTransaction {
+  id                  String               @id @default(cuid())
+  transactionCode     String               @unique
+  branchId            String
+  itemId              String
+  type                StockTransactionType
+  quantity            Decimal              @db.Decimal(18, 2)
+  stockBefore         Decimal              @db.Decimal(18, 2)
+  stockAfter          Decimal              @db.Decimal(18, 2)
+  transactionDate     DateTime
+  sourceOrDestination String?
+  notes               String?
+  createdById         String
+  createdAt           DateTime             @default(now())
+  branch              Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  item                Item                 @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  createdBy           User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([branchId])
+  @@index([itemId])
+  @@index([createdById])
+  @@index([transactionDate])
+  @@map("stock_transactions")
+}

@@ -1,0 +1,22 @@
+{
+  "name": "inventory-system",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "dev": "corepack pnpm -r --parallel dev",
+    "dev:web": "corepack pnpm --filter @inventory/web dev",
+    "dev:api": "corepack pnpm --filter @inventory/api start:dev",
+    "build": "corepack pnpm -r build",
+    "lint": "corepack pnpm -r lint",
+    "prisma:generate": "corepack pnpm --filter @inventory/api prisma:generate",
+    "prisma:migrate": "corepack pnpm --filter @inventory/api prisma:migrate",
+    "prisma:seed": "corepack pnpm --filter @inventory/api prisma:seed",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}
