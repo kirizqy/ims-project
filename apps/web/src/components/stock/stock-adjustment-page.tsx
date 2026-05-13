@@ -17,8 +17,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { emptyToOptionalNumber } from "@/lib/form";
+import { formatQuantity, toNumber } from "@/lib/format";
 
 type DecimalValue = string | number;
 
@@ -417,48 +419,4 @@ function cleanPayload(values: AdjustmentFormValues) {
   return Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== "" && value !== undefined),
   );
-}
-
-function emptyToOptionalNumber(value: unknown) {
-  if (value === "" || value === null || value === undefined) {
-    return undefined;
-  }
-
-  const numberValue = Number(value);
-
-  return Number.isNaN(numberValue) ? undefined : numberValue;
-}
-
-function toNumber(value: DecimalValue) {
-  const numberValue = typeof value === "number" ? value : Number(value);
-
-  return Number.isFinite(numberValue) ? numberValue : 0;
-}
-
-function formatQuantity(value: DecimalValue) {
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(toNumber(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }

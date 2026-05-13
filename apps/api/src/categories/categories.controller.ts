@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -24,6 +25,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { AuthUser } from "../auth/types/auth-user.type";
 import { CategoriesService } from "./categories.service";
+import { CategoryQueryDto } from "./dto/category-query.dto";
 import { CreateCategoryDto } from "./dto/create-category.dto";
 import { UpdateCategoryDto } from "./dto/update-category.dto";
 
@@ -46,10 +48,10 @@ export class CategoriesController {
     summary: "List categories",
   })
   @ApiOkResponse({
-    description: "Daftar kategori.",
+    description: "Daftar kategori dengan metadata pagination.",
   })
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.categoriesService.findAll(user);
+  findAll(@Query() query: CategoryQueryDto, @CurrentUser() user: AuthUser) {
+    return this.categoriesService.findAll(query, user);
   }
 
   @Post()

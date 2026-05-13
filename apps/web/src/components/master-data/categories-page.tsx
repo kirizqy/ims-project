@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Edit, Loader2, Plus, Search, Tags, Trash2, X } from "lucide-react";
@@ -17,14 +17,25 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatDate, formatNumber } from "@/lib/format";
 
 type Category = {
   id: string;
   name: string;
   createdAt: string;
   updatedAt: string;
+};
+
+type CategoriesResponse = {
+  data: Category[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 const categoryFormSchema = z.object({
@@ -43,6 +54,13 @@ export function CategoriesPageClient() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<CategoriesResponse["meta"]>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
@@ -89,9 +107,22 @@ export function CategoriesPageClient() {
   );
 
   const loadCategories = useCallback(async () => {
-    const rows = await requestJson<Category[]>("/categories");
-    setCategories(rows);
-  }, [requestJson]);
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "10",
+    });
+
+    if (search.trim()) {
+      params.set("search", search.trim());
+    }
+
+    const response = await requestJson<CategoriesResponse>(
+      `/categories?${params}`,
+    );
+
+    setCategories(response.data);
+    setMeta(response.meta);
+  }, [page, requestJson, search]);
 
   useEffect(() => {
     if (!token) {
@@ -137,18 +168,6 @@ export function CategoriesPageClient() {
 
     return () => window.clearTimeout(timeout);
   }, [toast]);
-
-  const filteredCategories = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
-    if (!keyword) {
-      return categories;
-    }
-
-    return categories.filter((category) =>
-      category.name.toLowerCase().includes(keyword),
-    );
-  }, [categories, search]);
 
   const openCreateModal = () => {
     setEditingCategory(null);
@@ -231,12 +250,14 @@ export function CategoriesPageClient() {
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setPage(1);
     setSearch(searchInput);
   };
 
   const resetSearch = () => {
     setSearchInput("");
     setSearch("");
+    setPage(1);
   };
 
   return (
@@ -307,7 +328,7 @@ export function CategoriesPageClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredCategories.map((category) => (
+                    {categories.map((category) => (
                       <tr
                         className="border-b border-slate-100 last:border-0"
                         key={category.id}
@@ -366,14 +387,37 @@ export function CategoriesPageClient() {
                 </table>
               </div>
 
-              {filteredCategories.length === 0 ? (
+              {categories.length === 0 ? (
                 <p className="px-5 py-12 text-center text-sm text-slate-500">
                   Tidak ada kategori.
                 </p>
               ) : null}
 
-              <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">
-                Total {formatNumber(filteredCategories.length)} kategori
+              <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-500">
+                  Total {formatNumber(meta.total)} kategori
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    disabled={page <= 1}
+                    onClick={() => setPage((currentPage) => currentPage - 1)}
+                    type="button"
+                    variant="outline"
+                  >
+                    Sebelumnya
+                  </Button>
+                  <span className="text-sm text-slate-600">
+                    Halaman {meta.page} dari {Math.max(meta.totalPages, 1)}
+                  </span>
+                  <Button
+                    disabled={page >= meta.totalPages}
+                    onClick={() => setPage((currentPage) => currentPage + 1)}
+                    type="button"
+                    variant="outline"
+                  >
+                    Berikutnya
+                  </Button>
+                </div>
               </div>
             </>
           )}
@@ -431,36 +475,4 @@ export function CategoriesPageClient() {
       ) : null}
     </div>
   );
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-  }).format(new Date(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }

@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -24,6 +25,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { AuthUser } from "../auth/types/auth-user.type";
 import { CreateSupplierDto } from "./dto/create-supplier.dto";
+import { SupplierQueryDto } from "./dto/supplier-query.dto";
 import { UpdateSupplierDto } from "./dto/update-supplier.dto";
 import { SuppliersService } from "./suppliers.service";
 
@@ -46,10 +48,10 @@ export class SuppliersController {
     summary: "List suppliers",
   })
   @ApiOkResponse({
-    description: "Daftar supplier.",
+    description: "Daftar supplier dengan metadata pagination.",
   })
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.suppliersService.findAll(user);
+  findAll(@Query() query: SupplierQueryDto, @CurrentUser() user: AuthUser) {
+    return this.suppliersService.findAll(query, user);
   }
 
   @Post()

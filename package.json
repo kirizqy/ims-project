@@ -7,6 +7,9 @@
     "dev": "corepack pnpm -r --parallel dev",
     "dev:web": "corepack pnpm --filter @inventory/web dev",
     "dev:api": "corepack pnpm --filter @inventory/api start:dev",
+    "test": "corepack pnpm -r test",
+    "test:api": "corepack pnpm --filter @inventory/api test",
+    "test:e2e:api": "corepack pnpm --filter @inventory/api test:e2e",
     "build": "corepack pnpm -r build",
     "lint": "corepack pnpm -r lint",
     "prisma:generate": "corepack pnpm --filter @inventory/api prisma:generate",
@@ -14,7 +17,12 @@
     "prisma:seed": "corepack pnpm --filter @inventory/api prisma:seed",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f"
+    "docker:logs": "docker compose logs -f",
+    "docker:staging:up": "docker compose -f docker-compose.staging.yml up -d --build",
+    "docker:staging:down": "docker compose -f docker-compose.staging.yml down",
+    "docker:staging:logs": "docker compose -f docker-compose.staging.yml logs -f",
+    "docker:staging:migrate": "docker compose -f docker-compose.staging.yml run --rm api corepack pnpm --filter @inventory/api exec prisma migrate deploy",
+    "docker:staging:seed": "docker compose -f docker-compose.staging.yml run --rm api corepack pnpm --filter @inventory/api prisma:seed"
   },
   "devDependencies": {
     "prettier": "^3.5.3"

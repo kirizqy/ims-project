@@ -1,13 +1,59 @@
+# Dependencies
 node_modules
+**/node_modules
 .pnpm-store
+
+# Build outputs and caches
 .next
+**/.next
 dist
+**/dist
+build
+**/build
+out
+**/out
 coverage
+**/coverage
+.jest-cache
+**/.jest-cache
 .turbo
+.vercel
 *.tsbuildinfo
 
+# Environment files
 .env
-.env.local
-.env.*.local
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+!.env.test.example
+!**/.env.test.example
 
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Database dumps and local backups
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.psql
+dump.sql
+db.sql
+database.sql
+backups/
+
+# Local secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.token
+*.secret
+.npmrc

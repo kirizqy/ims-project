@@ -127,47 +127,77 @@ export class DashboardService {
   }
 
   private async getBranchStockSummary() {
-    const branches = await this.prisma.branch.findMany({
-      where: {
-        status: Status.ACTIVE,
-      },
-      orderBy: {
-        name: "asc",
-      },
-    });
+    const [branches, totalItems, lowStockItems, emptyStockItems] =
+      await this.prisma.$transaction([
+        this.prisma.branch.findMany({
+          where: {
+            status: Status.ACTIVE,
+          },
+          orderBy: {
+            name: "asc",
+          },
+        }),
+        this.prisma.item.groupBy({
+          by: ["branchId"],
+          orderBy: {
+            branchId: "asc",
+          },
+          where: {
+            status: Status.ACTIVE,
+          },
+          _count: {
+            _all: true,
+          },
+        }),
+        this.prisma.item.groupBy({
+          by: ["branchId"],
+          orderBy: {
+            branchId: "asc",
+          },
+          where: this.getLowStockWhere(),
+          _count: {
+            _all: true,
+          },
+        }),
+        this.prisma.item.groupBy({
+          by: ["branchId"],
+          orderBy: {
+            branchId: "asc",
+          },
+          where: {
+            status: Status.ACTIVE,
+            currentStock: 0,
+          },
+          _count: {
+            _all: true,
+          },
+        }),
+      ]);
+    const totalItemsByBranch = this.toCountByBranchId(totalItems);
+    const lowStockItemsByBranch = this.toCountByBranchId(lowStockItems);
+    const emptyStockItemsByBranch = this.toCountByBranchId(emptyStockItems);
 
-    return Promise.all(
-      branches.map(async (branch) => {
-        const branchWhere = {
-          branchId: branch.id,
-        };
-        const [totalItems, lowStockItems, emptyStockItems] =
-          await this.prisma.$transaction([
-            this.prisma.item.count({
-              where: {
-                status: Status.ACTIVE,
-                ...branchWhere,
-              },
-            }),
-            this.prisma.item.count({
-              where: this.getLowStockWhere(branchWhere),
-            }),
-            this.prisma.item.count({
-              where: {
-                status: Status.ACTIVE,
-                ...branchWhere,
-                currentStock: 0,
-              },
-            }),
-          ]);
+    return branches.map((branch) => ({
+      branch,
+      totalItems: totalItemsByBranch.get(branch.id) ?? 0,
+      lowStockItems: lowStockItemsByBranch.get(branch.id) ?? 0,
+      emptyStockItems: emptyStockItemsByBranch.get(branch.id) ?? 0,
+    }));
+  }
 
-        return {
-          branch,
-          totalItems,
-          lowStockItems,
-          emptyStockItems,
-        };
-      }),
+  private toCountByBranchId(
+    rows: Array<{
+      branchId: string;
+      _count?: true | {
+        _all?: number;
+      };
+    }>,
+  ) {
+    return new Map(
+      rows.map((row) => [
+        row.branchId,
+        typeof row._count === "object" ? (row._count._all ?? 0) : 0,
+      ]),
     );
   }
 

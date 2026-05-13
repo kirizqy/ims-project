@@ -17,8 +17,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { emptyToUndefined } from "@/lib/form";
+import { formatDate, formatNumber } from "@/lib/format";
 
 type UserRole = "PUSAT" | "CABANG";
 type UserStatus = "ACTIVE" | "INACTIVE";
@@ -737,40 +739,4 @@ function cleanPayload(values: UserFormValues) {
   return Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== undefined),
   );
-}
-
-function emptyToUndefined(value: unknown) {
-  return value === "" ? undefined : value;
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-  }).format(new Date(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }

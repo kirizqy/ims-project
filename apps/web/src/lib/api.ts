@@ -63,7 +63,7 @@ export async function apiRequest(
   });
 }
 
-function getApiErrorMessage(payload: unknown) {
+export function getApiErrorMessage(payload: unknown) {
   if (
     payload &&
     typeof payload === "object" &&

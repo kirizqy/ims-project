@@ -110,6 +110,9 @@ model Item {
 
   @@unique([branchId, code])
   @@index([branchId])
+  @@index([code])
+  @@index([name])
+  @@index([status])
   @@index([categoryId])
   @@index([supplierId])
   @@map("items")
@@ -135,6 +138,7 @@ model StockTransaction {
 
   @@index([branchId])
   @@index([itemId])
+  @@index([type])
   @@index([createdById])
   @@index([transactionDate])
   @@map("stock_transactions")

@@ -214,10 +214,6 @@ export class ItemsService {
       data.unit = updateItemDto.unit;
     }
 
-    if (updateItemDto.currentStock !== undefined) {
-      data.currentStock = updateItemDto.currentStock;
-    }
-
     if (updateItemDto.minimumStock !== undefined) {
       data.minimumStock = updateItemDto.minimumStock;
     }

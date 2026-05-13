@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Edit, Loader2, Plus, Search, Trash2, Truck, X } from "lucide-react";
@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatNumber } from "@/lib/format";
 
 type Supplier = {
   id: string;
@@ -27,6 +28,16 @@ type Supplier = {
   address?: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+type SuppliersResponse = {
+  data: Supplier[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 const supplierFormSchema = z.object({
@@ -49,6 +60,13 @@ export function SuppliersPageClient() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<SuppliersResponse["meta"]>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
@@ -95,9 +113,22 @@ export function SuppliersPageClient() {
   );
 
   const loadSuppliers = useCallback(async () => {
-    const rows = await requestJson<Supplier[]>("/suppliers");
-    setSuppliers(rows);
-  }, [requestJson]);
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "10",
+    });
+
+    if (search.trim()) {
+      params.set("search", search.trim());
+    }
+
+    const response = await requestJson<SuppliersResponse>(
+      `/suppliers?${params}`,
+    );
+
+    setSuppliers(response.data);
+    setMeta(response.meta);
+  }, [page, requestJson, search]);
 
   useEffect(() => {
     if (!token) {
@@ -143,20 +174,6 @@ export function SuppliersPageClient() {
 
     return () => window.clearTimeout(timeout);
   }, [toast]);
-
-  const filteredSuppliers = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
-    if (!keyword) {
-      return suppliers;
-    }
-
-    return suppliers.filter((supplier) => {
-      return [supplier.name, supplier.phone, supplier.address]
-        .filter(Boolean)
-        .some((value) => value!.toLowerCase().includes(keyword));
-    });
-  }, [search, suppliers]);
 
   const openCreateModal = () => {
     setEditingSupplier(null);
@@ -241,12 +258,14 @@ export function SuppliersPageClient() {
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setPage(1);
     setSearch(searchInput);
   };
 
   const resetSearch = () => {
     setSearchInput("");
     setSearch("");
+    setPage(1);
   };
 
   return (
@@ -318,7 +337,7 @@ export function SuppliersPageClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredSuppliers.map((supplier) => (
+                    {suppliers.map((supplier) => (
                       <tr
                         className="border-b border-slate-100 last:border-0"
                         key={supplier.id}
@@ -380,14 +399,37 @@ export function SuppliersPageClient() {
                 </table>
               </div>
 
-              {filteredSuppliers.length === 0 ? (
+              {suppliers.length === 0 ? (
                 <p className="px-5 py-12 text-center text-sm text-slate-500">
                   Tidak ada supplier.
                 </p>
               ) : null}
 
-              <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">
-                Total {formatNumber(filteredSuppliers.length)} supplier
+              <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-500">
+                  Total {formatNumber(meta.total)} supplier
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    disabled={page <= 1}
+                    onClick={() => setPage((currentPage) => currentPage - 1)}
+                    type="button"
+                    variant="outline"
+                  >
+                    Sebelumnya
+                  </Button>
+                  <span className="text-sm text-slate-600">
+                    Halaman {meta.page} dari {Math.max(meta.totalPages, 1)}
+                  </span>
+                  <Button
+                    disabled={page >= meta.totalPages}
+                    onClick={() => setPage((currentPage) => currentPage + 1)}
+                    type="button"
+                    variant="outline"
+                  >
+                    Berikutnya
+                  </Button>
+                </div>
               </div>
             </>
           )}
@@ -487,30 +529,4 @@ function cleanPayload(values: SupplierFormValues) {
       value === "" || value === undefined ? null : value,
     ]),
   );
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }

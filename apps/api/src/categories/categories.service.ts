@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, UserRole } from "@prisma/client";
 import { AuthUser } from "../auth/types/auth-user.type";
 import { PrismaService } from "../prisma/prisma.service";
+import { CategoryQueryDto } from "./dto/category-query.dto";
 import { CreateCategoryDto } from "./dto/create-category.dto";
 import { UpdateCategoryDto } from "./dto/update-category.dto";
 
@@ -9,16 +10,36 @@ import { UpdateCategoryDto } from "./dto/update-category.dto";
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(user: AuthUser) {
-    return this.prisma.category.findMany({
-      where: this.branchWhere(user),
-      include: {
-        branch: true,
+  async findAll(query: CategoryQueryDto, user: AuthUser) {
+    const page = query.page;
+    const limit = query.limit;
+    const where = this.buildWhere(query, user);
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.category.findMany({
+        where,
+        include: {
+          branch: true,
+        },
+        orderBy: {
+          name: "asc",
+        },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.category.count({
+        where,
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: {
-        name: "asc",
-      },
-    });
+    };
   }
 
   create(createCategoryDto: CreateCategoryDto, user: AuthUser) {
@@ -68,9 +89,31 @@ export class CategoriesService {
     }
   }
 
-  private branchWhere(user: AuthUser): Prisma.CategoryWhereInput {
+  private buildWhere(
+    query: CategoryQueryDto,
+    user: AuthUser,
+  ): Prisma.CategoryWhereInput {
+    const where: Prisma.CategoryWhereInput = this.branchWhere(
+      user,
+      query.branchId,
+    );
+
+    if (query.search) {
+      where.name = {
+        contains: query.search,
+        mode: "insensitive",
+      };
+    }
+
+    return where;
+  }
+
+  private branchWhere(
+    user: AuthUser,
+    requestedBranchId?: string,
+  ): Prisma.CategoryWhereInput {
     if (user.role === UserRole.PUSAT) {
-      return {};
+      return requestedBranchId ? { branchId: requestedBranchId } : {};
     }
 
     return {

@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatNumber, formatQuantity, toNumber } from "@/lib/format";
 
 type DecimalValue = number | string;
 type ReportType = "current-stock" | "stock-transactions";
@@ -598,47 +599,9 @@ function getStockBadgeVariant(row: CurrentStockRow) {
   return "success";
 }
 
-function toNumber(value: DecimalValue) {
-  const numberValue = typeof value === "number" ? value : Number(value);
-
-  return Number.isFinite(numberValue) ? numberValue : 0;
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatQuantity(value: DecimalValue) {
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(toNumber(value));
-}
-
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }

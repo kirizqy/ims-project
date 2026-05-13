@@ -13,8 +13,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatNumber, formatQuantity } from "@/lib/format";
 
 type DecimalValue = string | number;
 type StockTransactionType = "IN" | "OUT" | "ADJUSTMENT";
@@ -385,48 +386,10 @@ function toIsoEndOfDay(value: string) {
   return new Date(`${value}T23:59:59.999`).toISOString();
 }
 
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatQuantity(value: DecimalValue) {
-  const numberValue = typeof value === "number" ? value : Number(value);
-
-  if (!Number.isFinite(numberValue)) {
-    return String(value);
-  }
-
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(numberValue);
-}
-
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
 }
 

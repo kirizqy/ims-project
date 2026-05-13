@@ -3,22 +3,43 @@ import { Prisma, UserRole } from "@prisma/client";
 import { AuthUser } from "../auth/types/auth-user.type";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateSupplierDto } from "./dto/create-supplier.dto";
+import { SupplierQueryDto } from "./dto/supplier-query.dto";
 import { UpdateSupplierDto } from "./dto/update-supplier.dto";
 
 @Injectable()
 export class SuppliersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(user: AuthUser) {
-    return this.prisma.supplier.findMany({
-      where: this.branchWhere(user),
-      include: {
-        branch: true,
+  async findAll(query: SupplierQueryDto, user: AuthUser) {
+    const page = query.page;
+    const limit = query.limit;
+    const where = this.buildWhere(query, user);
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.supplier.findMany({
+        where,
+        include: {
+          branch: true,
+        },
+        orderBy: {
+          name: "asc",
+        },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.supplier.count({
+        where,
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: {
-        name: "asc",
-      },
-    });
+    };
   }
 
   create(createSupplierDto: CreateSupplierDto, user: AuthUser) {
@@ -68,9 +89,47 @@ export class SuppliersService {
     }
   }
 
-  private branchWhere(user: AuthUser): Prisma.SupplierWhereInput {
+  private buildWhere(
+    query: SupplierQueryDto,
+    user: AuthUser,
+  ): Prisma.SupplierWhereInput {
+    const where: Prisma.SupplierWhereInput = this.branchWhere(
+      user,
+      query.branchId,
+    );
+
+    if (query.search) {
+      where.OR = [
+        {
+          name: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+        {
+          phone: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+        {
+          address: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+      ];
+    }
+
+    return where;
+  }
+
+  private branchWhere(
+    user: AuthUser,
+    requestedBranchId?: string,
+  ): Prisma.SupplierWhereInput {
     if (user.role === UserRole.PUSAT) {
-      return {};
+      return requestedBranchId ? { branchId: requestedBranchId } : {};
     }
 
     return {

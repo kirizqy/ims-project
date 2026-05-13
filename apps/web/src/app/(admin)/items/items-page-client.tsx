@@ -24,8 +24,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { emptyToOptionalNumber, emptyToUndefined } from "@/lib/form";
+import { formatNumber, formatQuantity, toNumber } from "@/lib/format";
 
 type DecimalValue = string | number;
 type ItemStatus = "ACTIVE" | "INACTIVE";
@@ -66,6 +68,10 @@ type ItemsResponse = {
     total: number;
     totalPages: number;
   };
+};
+
+type OptionsResponse<T> = {
+  data: T[];
 };
 
 const itemFormSchema = z.object({
@@ -180,12 +186,12 @@ export function ItemsPageClient() {
 
   const loadOptions = useCallback(async () => {
     const [categoryData, supplierData] = await Promise.all([
-      requestJson<Category[]>("/categories"),
-      requestJson<Supplier[]>("/suppliers"),
+      requestJson<OptionsResponse<Category>>("/categories?limit=100"),
+      requestJson<OptionsResponse<Supplier>>("/suppliers?limit=100"),
     ]);
 
-    setCategories(categoryData);
-    setSuppliers(supplierData);
+    setCategories(categoryData.data);
+    setSuppliers(supplierData.data);
   }, [requestJson]);
 
   const loadItems = useCallback(async () => {
@@ -295,7 +301,7 @@ export function ItemsPageClient() {
     setFormError("");
 
     try {
-      const payload = cleanPayload(values);
+      const payload = cleanPayload(values, Boolean(editingItem));
       const path = editingItem ? `/items/${editingItem.id}` : "/items";
       const method = editingItem ? "PATCH" : "POST";
 
@@ -643,6 +649,7 @@ export function ItemsPageClient() {
                   error={form.formState.errors.currentStock?.message}
                 >
                   <Input
+                    disabled={Boolean(editingItem)}
                     min={0}
                     step="0.01"
                     type="number"
@@ -799,60 +806,14 @@ function getStockStatus(item: Item): {
   };
 }
 
-function cleanPayload(values: ItemFormValues) {
-  return Object.fromEntries(
+function cleanPayload(values: ItemFormValues, isEditing: boolean) {
+  const payload = Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== undefined),
   );
-}
 
-function emptyToUndefined(value: unknown) {
-  return value === "" ? undefined : value;
-}
-
-function emptyToOptionalNumber(value: unknown) {
-  if (value === "" || value === null || value === undefined) {
-    return undefined;
+  if (isEditing) {
+    delete payload.currentStock;
   }
 
-  const numberValue = Number(value);
-
-  return Number.isNaN(numberValue) ? undefined : numberValue;
-}
-
-function toNumber(value: DecimalValue) {
-  const numberValue = typeof value === "number" ? value : Number(value);
-
-  return Number.isFinite(numberValue) ? numberValue : 0;
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatQuantity(value: DecimalValue) {
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(toNumber(value));
-}
-
-function getApiErrorMessage(payload: unknown) {
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    typeof payload.message === "string"
-  ) {
-    return payload.message;
-  }
-
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload &&
-    Array.isArray(payload.message)
-  ) {
-    return payload.message.join(", ");
-  }
-
-  return "Request gagal. Coba lagi.";
+  return payload;
 }

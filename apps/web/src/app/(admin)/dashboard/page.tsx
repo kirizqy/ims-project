@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatNumber, formatQuantity } from "@/lib/format";
 
 type DecimalValue = number | string;
 
@@ -326,22 +327,6 @@ function EmptyState({ message }: { message: string }) {
   return (
     <p className="py-8 text-center text-sm text-slate-500">{message}</p>
   );
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("id-ID").format(value);
-}
-
-function formatQuantity(value: DecimalValue) {
-  const numberValue = typeof value === "number" ? value : Number(value);
-
-  if (!Number.isFinite(numberValue)) {
-    return String(value);
-  }
-
-  return new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 2,
-  }).format(numberValue);
 }
 
 function formatDate(value: string) {

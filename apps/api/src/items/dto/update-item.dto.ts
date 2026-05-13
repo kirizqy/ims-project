@@ -1,5 +1,6 @@
-import { PartialType } from "@nestjs/swagger";
+import { OmitType, PartialType } from "@nestjs/swagger";
 import { CreateItemDto } from "./create-item.dto";
 
-export class UpdateItemDto extends PartialType(CreateItemDto) {}
-
+export class UpdateItemDto extends PartialType(
+  OmitType(CreateItemDto, ["currentStock"] as const),
+) {}
